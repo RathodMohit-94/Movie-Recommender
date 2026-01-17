@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Recommender</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #ef4444;
+            --accent-hover: #dc2626;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        h1 { margin-bottom: 30px; }
+
+        form {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* NEW INPUT STYLE */
+        input[type="text"] {
+            padding: 12px;
+            font-size: 16px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background-color: #0f172a;
+            color: white;
+            outline: none;
+            width: 100%;
+        }
+
+        /* Remove default arrow in some browsers to make it look cleaner */
+        input::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            opacity: 0.5;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background-color: var(--accent-hover); }
+
+        .error-msg {
+            background-color: #450a0a;
+            color: #fca5a5;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 14px;
+            border: 1px solid #7f1d1d;
+            margin-bottom: 20px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 1000px;
+            margin-top: 50px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            padding: 10px;
+            border-radius: 12px;
+            transition: transform 0.3s;
+            position: relative;
+        }
+        .card:hover { transform: translateY(-5px); }
+
+        .poster-container {
+            width: 100%;
+            aspect-ratio: 2/3;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #334155;
+            position: relative;
+        }
+
+        img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.5s; }
+        img.loaded { opacity: 1; }
+
+        /* Skeleton Animation */
+        .skeleton::after {
+            content: "";
+            position: absolute;
+            top: 0; right: 0; bottom: 0; left: 0;
+            transform: translateX(-100%);
+            background-image: linear-gradient(90deg, rgba(255,255,255,0) 0, rgba(255,255,255,0.05) 20%, rgba(255,255,255,0.1) 60%, rgba(255,255,255,0));
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 100% { transform: translateX(100%); } }
+
+        h4 { margin-top: 15px; font-size: 15px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <h1>🎬 Movie Recommender</h1>
+
+    {% if error_message %}
+    <div class="error-msg">
+        {{ error_message }}
+    </div>
+    {% endif %}
+
+    <form method="POST" autocomplete="off">
+        <label for="movie_name" style="color: var(--text-secondary); font-size: 14px;">Type or select a movie:</label>
+
+        <input type="text"
+               name="movie_name"
+               list="movie_list_data"
+               placeholder="Start typing..."
+               value="{{ selected_movie }}"
+               required>
+
+        <datalist id="movie_list_data">
+            {% for movie in movie_list %}
+                <option value="{{ movie }}">
+            {% endfor %}
+        </datalist>
+
+        <button type="submit">Get Recommendations</button>
+    </form>
+
+    {% if results %}
+    <div class="container">
+        {% for name, movie_id in results %}
+        <div class="card">
+            <div class="poster-container skeleton" id="container-{{ movie_id }}">
+                <img id="poster-{{ movie_id }}" src="" alt="{{ name }}">
+            </div>
+            <h4>{{ name }}</h4>
+            <script>
+                fetch("https://api.themoviedb.org/3/movie/{{ movie_id }}?api_key=8265bd1679663a7ea12ac168da84d2e8&language=en-US")
+                .then(response => response.json())
+                .then(data => {
+                    const imgTag = document.getElementById("poster-{{ movie_id }}");
+                    const container = document.getElementById("container-{{ movie_id }}");
+                    if (data.poster_path) {
+                        imgTag.src = "https://image.tmdb.org/t/p/w500" + data.poster_path;
+                        imgTag.onload = function() {
+                            imgTag.classList.add('loaded');
+                            container.classList.remove('skeleton');
+                        };
+                    } else {
+                        imgTag.src = "https://via.placeholder.com/500x750?text=No+Image";
+                        imgTag.classList.add('loaded');
+                        container.classList.remove('skeleton');
+                    }
+                })
+                .catch(e => {
+                    document.getElementById("container-{{ movie_id }}").classList.remove('skeleton');
+                });
+            </script>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+</body>
+</html>
